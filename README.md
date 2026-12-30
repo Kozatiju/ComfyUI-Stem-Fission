@@ -106,6 +106,6 @@ A song is processed in overlapping 8-second chunks. Only one model stays in memo
 
 ## License
 
-This node: MIT.
+This node: MIT. See the [LICENSE](LICENSE) file.
 
 Stem Fission code and weights: MIT, Copyright (c) Meta Platforms, Inc. and affiliates. Some audio encoder weights come from PupuM2D (MIT).

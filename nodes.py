@@ -94,6 +94,38 @@ def _ensure_weights(model_name, dest_dir):
             pbar.update_absolute(done, total)
 
 
+def _separate_with_progress(separator, waveform, sample_rate):
+    """Run separator.separate and show progress on the node, one step per 8 s chunk."""
+    from stem_fission.pipeline import CHUNK_LENGTH, SAMPLE_RATE
+
+    # Same chunking as StemSeparator._separate_song, on the resampled song.
+    samples = -(-waveform.shape[-1] * SAMPLE_RATE // sample_rate)
+    hop = CHUNK_LENGTH // separator.overlap
+    margin = CHUNK_LENGTH - hop
+    if separator.extend_edges:
+        padding = margin if samples > 2 * margin else 0
+        total = len(range(0, padding + samples, hop))
+    else:
+        total = len(range(0, max(0, samples - CHUNK_LENGTH), hop)) + 1
+    total = max(total, 1)
+
+    pbar = _progress_bar(total)
+    original = separator._separate_chunk
+    state = {"done": 0}
+
+    def chunk_with_progress(chunk):
+        result = original(chunk)
+        state["done"] += 1
+        pbar.update_absolute(min(state["done"], total), total)
+        return result
+
+    separator._separate_chunk = chunk_with_progress
+    try:
+        return separator.separate(waveform, sample_rate)
+    finally:
+        separator._separate_chunk = original
+
+
 def _evict_other_models(keep_key):
     for key in list(_CACHE):
         if key != keep_key:
@@ -159,7 +191,7 @@ class StemFissionSeparate:
         if waveform.shape[0] > 2:
             waveform = waveform[:2]
 
-        stems = separator.separate(waveform, sample_rate)
+        stems = _separate_with_progress(separator, waveform, sample_rate)
 
         outputs = []
         for name in STEMS:

@@ -99,7 +99,10 @@ The weights download from Hugging Face on first use. They go to the ComfyUI mode
 
 - `ComfyUI/models/stem_fission`
 
-A progress bar shows on the node while the weights download.
+A progress bar shows on the node during two steps:
+
+1. The weights download, when they are missing.
+2. The separation, one step per 8-second chunk of the song.
 
 To use another folder, set the environment variable `STEM_FISSION_WEIGHTS_DIR` before you start ComfyUI.
 

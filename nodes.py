@@ -6,6 +6,8 @@ when the package is not installed.
 """
 
 import os
+import urllib.request
+from pathlib import Path
 
 import torch
 
@@ -15,6 +17,81 @@ QUALITIES = ["medium", "high", "highest"]
 
 # Only one model is kept in memory at a time to save VRAM.
 _CACHE = {}
+
+
+class _NoProgress:
+    def update_absolute(self, value, total=None, preview=None):
+        pass
+
+
+def _progress_bar(total):
+    """Use the ComfyUI progress bar (shown on the running node) when available."""
+    try:
+        from comfy.utils import ProgressBar
+
+        return ProgressBar(total)
+    except Exception:
+        return _NoProgress()
+
+
+def _weights_dir():
+    """Folder for the weights: STEM_FISSION_WEIGHTS_DIR, else <ComfyUI>/models/stem_fission."""
+    override = os.environ.get("STEM_FISSION_WEIGHTS_DIR")
+    if override:
+        return Path(override)
+    try:
+        import folder_paths
+
+        base = Path(folder_paths.models_dir)
+    except Exception:
+        # nodes.py is in ComfyUI/custom_nodes/ComfyUI-Stem-fission
+        base = Path(__file__).resolve().parents[2] / "models"
+    return base / "stem_fission"
+
+
+def _url_size(url):
+    try:
+        request = urllib.request.Request(url, method="HEAD")
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return int(response.headers.get("Content-Length") or 0)
+    except Exception:
+        return 0
+
+
+def _ensure_weights(model_name, dest_dir):
+    """Download the missing weight files into dest_dir and show progress."""
+    from stem_fission.models import MODELS as SF_MODELS, WEIGHTS_URL
+
+    spec = SF_MODELS[model_name]
+    names = [spec.encoder_weights, *spec.separator_weights.values()]
+    dest_dir = Path(dest_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    missing = [name for name in names if not (dest_dir / name).is_file()]
+    if not missing:
+        return
+
+    urls = {name: f"{WEIGHTS_URL}/{name}" for name in missing}
+    sizes = {name: _url_size(urls[name]) for name in missing}
+    use_bytes = all(sizes.values())
+    total = sum(sizes.values()) if use_bytes else len(missing)
+    pbar = _progress_bar(total)
+    done = 0
+    for name in missing:
+        part = dest_dir / (name + ".part")
+        try:
+            with urllib.request.urlopen(urls[name], timeout=60) as response, open(part, "wb") as out:
+                while chunk := response.read(1024 * 1024):
+                    out.write(chunk)
+                    if use_bytes:
+                        done += len(chunk)
+                        pbar.update_absolute(min(done, total), total)
+        except Exception as exc:
+            part.unlink(missing_ok=True)
+            raise RuntimeError(f"Stem Fission: cannot download {name} from {urls[name]}: {exc}") from exc
+        part.replace(dest_dir / name)
+        if not use_bytes:
+            done += 1
+            pbar.update_absolute(done, total)
 
 
 def _evict_other_models(keep_key):
@@ -38,8 +115,9 @@ def _load_separator(model_name):
         return _CACHE[model_name]
 
     _evict_other_models(model_name)
-    weights_dir = os.environ.get("STEM_FISSION_WEIGHTS_DIR") or None
-    separator = StemSeparator.from_pretrained(model_name, weights_dir=weights_dir)
+    weights_dir = _weights_dir()
+    _ensure_weights(model_name, weights_dir)
+    separator = StemSeparator.from_pretrained(model_name, weights_dir=str(weights_dir))
     _CACHE[model_name] = separator
     return separator
 

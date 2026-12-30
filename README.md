@@ -95,10 +95,11 @@ Quality settings for `v1-Large` (from the upstream README):
 
 ## Weights
 
-The weights download from Hugging Face on first use. By default they go to PyTorch's cache:
+The weights download from Hugging Face on first use. They go to the ComfyUI models folder:
 
-- Windows: `C:\Users\<you>\.cache\torch\hub\checkpoints`
-- Linux: `~/.cache/torch/hub/checkpoints`
+- `ComfyUI/models/stem_fission`
+
+A progress bar shows on the node while the weights download.
 
 To use another folder, set the environment variable `STEM_FISSION_WEIGHTS_DIR` before you start ComfyUI.
 

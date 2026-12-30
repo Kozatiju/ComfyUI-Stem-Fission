@@ -23,6 +23,16 @@ Stem Fission is released by Meta AI under the MIT license. This node is a simple
 
 `v1-Small` is the default. It is the best choice for most GPUs. `v1-Large` takes much longer, but the result is better.
 
+## Example workflow
+
+![Stem Fission example workflow](assets/example.png)
+
+The example workflow loads a song, splits it with `v1-Small` (`medium`), and shows the four stems in Preview Audio nodes.
+
+Download it here: [examples/Stem-fission.json](examples/Stem-fission.json)
+
+Drag the JSON file into ComfyUI to open it. Then choose your own file in the **Load Audio** node, because the example uses a local file name.
+
 ## Installation
 
 ComfyUI needs Python 3.11 or later, PyTorch 2.11 or later and a GPU with enough VRAM. A CUDA GPU is strongly recommended; the node also runs on CPU, but it is very slow.
